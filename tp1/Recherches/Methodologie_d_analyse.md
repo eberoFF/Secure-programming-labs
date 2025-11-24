@@ -1,7 +1,5 @@
 ## Phase 1 : Méthodologie d'Analyse
 
-# Voici la réponse de l'utilisateur 
-
 Avant de plonger dans Ghidra, faisons d'abord des analyses simples. Les analyses nous donneront des indices utiles.
 
 Première exploration avec les outils système
