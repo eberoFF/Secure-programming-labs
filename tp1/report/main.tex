@@ -1,0 +1,106 @@
+\documentclass[a4paper,12pt]{report}
+\usepackage[colorlinks=true, allcolors=black]{hyperref}
+\usepackage[utf8]{inputenc}
+\usepackage{fac_report}
+\usepackage{pgfgantt}
+\usetikzlibrary{decorations.pathreplacing}
+
+\setminted{
+    breaklines=true,
+    breakanywhere=true
+    breaksymbol={},
+    breaksymbolleft={},
+    linenos=true
+}
+
+%\addbibresource{sources.bib}
+
+\title{Secure Programming}
+\date{24 novembre 2025}
+\author{RYLEWSKI Lyam \\ TREVOUX Eloan}
+\subtitle{Raport TP1 partie 1}
+
+\begin{document}
+
+\marktitle
+
+\AutoToc
+
+%\sommaire
+\pagenumbering{arabic}
+
+\chapter*{Introduction}
+\addcontentsline{toc}{chapter}{Introduction}
+
+Dans le cadre de notre cursus en première année de master en cybersécurité des systèmes embarqués, nous suivons un cours de programmation sécurisée. Ce dernier a deux objectifs : le premier consiste à nous apprendre les bases de la rétro-ingénierie, le second consiste à nous donner les bonnes pratiques lorsque nous programmons en C. Le C, bien que considéré comme un langage de haut niveau, nous permet de gérer précisément certaines choses de bas niveau, principalement la mémoire. L'avantage de cette permissivité est que nous pouvons avoir des programmes C avec la mémoire qui correspond le plus à nos attentes et besoins. La mémoire étant un espace critique, nous pouvons rapidement oublier certains aspects de notre programme, ce qui peut avoir des conséquences dramatiques en termes de sécurité. \\
+Dans cette première partie du premier TP, nous devons faire la rétro-ingénierie du programme \texttt{door-locker} codé en C, qui contrôle l'ouverture d'une porte. Pour ce faire, nous avons besoin, en plus de notre ordinateur, de certains logiciels parmi lesquels figure Ghidra, un programme open-source développé par la NSA afin de faire de la rétro-ingénierie sur des programmes écrits en C.
+
+
+\chapter{Fonctionnement du programme}
+
+Avant de commencer à extraire le code pour comprendre le programme, une bonne pratique consiste à le faire fonctionner normalement. Avant de pouvoir le lancer, nous devons le transformer en exécutable avec la commande Linux \texttt{chmod}. Cela nous permet d'étudier son fonctionnement dans un cas normal. Au fur et à mesure que nous l'exécutons (voir figure \ref{test_normaux}), nous pouvons en déduire un grand nombre de paramètres tels que le nombre d'entrées, leur type, et comment le programme réagit dans telle ou telle situation.
+
+
+\begin{figure}[H]
+    \centering
+    \begin{minted}{bash}
+$ ./door-locker
+     Usage : client <chiffre0> <chiffre1>
+
+$ ./door-locker  1 2 
+    You entered 1 and 2. 
+    Do you agree ? (Y,n):
+    Y
+    Checking values
+    The door is locked. 
+
+$ ./door-locked 1 2
+    You entered 1 and 2. 
+    Do you agree ? (Y,n):
+    n
+    The door is locked.
+
+$ ./door-locked 1 2
+    You entered 1 and 2. 
+    Do you agree ? (Y,n):
+    11111111111111111111111111111111111111111111111111111111111111111111
+    Erreur de segmentation
+    \end{minted}
+    \label{test_normaux}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \begin{minted}[firstnumber=22]{bash}
+$ ./door-locked 0 0 
+    You entered 0 and 0. 
+    Do you agree ? (Y,n):
+    Y
+    Checking values
+    Valid access.
+    Opened.
+    No root.
+
+$ ./door-locker abcdef abcdef
+    You entered abcdef and abcdef. 
+    Do you agree ? (Y,n):
+    Y    
+    Checking values
+    Valid access.
+    Opened.
+    No root. 
+    \end{minted}
+    \caption{Test sur le fonctionnement "normal" du programme}
+\end{figure}
+
+
+Les tests réalisés en utilisant "normalement" le programme (voir figure \ref{test_normaux}) nous permermettent de déduire un certains nombre de choses sur son comportement:
+\begin{itemize}
+    \item Nous devons entrer deux suites de catactères, y compris les emojis
+    \item Nous devons répondre \texttt{Y} ou \texttt{n}
+    \item Si nous répondons autre chose que \texttt{Y} le programme s'arrête
+    \item Si nous rentrons une suite de catactères trop longue, le programme plante avec une erreur de segmentation
+    \item Si les deux suites de catactères sont identiques et que nous confirmons, la porte s'ouvre
+    \item Il y a un espace root
+\end{itemize} 
+\end{document}
