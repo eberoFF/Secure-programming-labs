@@ -102,5 +102,130 @@ Les tests réalisés en utilisant "normalement" le programme (voir figure \ref{t
     \item Si nous rentrons une suite de catactères trop longue, le programme plante avec une erreur de segmentation
     \item Si les deux suites de catactères sont identiques et que nous confirmons, la porte s'ouvre
     \item Il y a un espace root
-\end{itemize} 
+\end{itemize}
+
+\noindent À partir de cette analyse normale, nous pouvons avoir une indication de l'endroit où regarder de manière plus approfondie. Nous pouvons entre autres nous pencher de manière plus approfondie sur la gestion de la taille de la chaîne de caractères, en effet le programme plante lorsque nous rentrons une chaîne de caractères trop grande, cela veut dire qu'il y a sûrement moyen de faire une attaque par buffer overflow.
+
+
+\chapter{Modèle de menaces}
+
+Nous cherchons à protéger la fermeture de la porte. Cette dernière est protégée par un programme écrit en C qui prend deux chaînes de caractères en entrée puis demande la confirmation à l'utilisateur. Si les deux chaînes sont différentes et que l'utilisateur répond autre chose que \texttt{Y}, alors la porte reste fermée. Le programme ne sauvegarde pas les données à la fin de son utilisation, il ne les chiffre pas lorsqu'il travaille dessus. De plus, l'utilisateur peut rentrer ce qu'il veut comme input, en effet, le programme ne vérifie pas les entrées, aussi bien leur taille, ce qui rend possible une attaque de type buffer overflow, mais aussi le type. L'attaquant peut se faire passer pour un utilisateur lambda et par la suite exploiter une faille.  
+
+Nous ne prenons pas en compte les potentielles attaques matérielles : modification des capteurs, injection de fautes... ainsi que les causes extérieures au programme : coupure électrique... qui pourraient rendre la porte bloquée.
+
+
+
+\chapter{Analyse du code}
+
+Pour analyser le code, nous utilisons Ghidra, un logiciel open source de désassemblage développé par la NSA\footnote{\href{https://fr.wikipedia.org/wiki/National_Security_Agency}{National Security Agency, Agence de la Sécurité Nationale en français}}. Il permet de transformer un fichier binaire, illisible pour l'être humain, en un fichier codé en C beaucoup plus facilement lisible. Il possède de nombreuses fonctionnalités telles que la possibilité de lire les fonctions, obtenir un logigramme du programme représentant les différents liens entre les fonctions. C'est par cette fonctionnalité que nous avons confirmé l'existence du mode root.
+
+
+\section{Buffer overflow pour rentrer en root}
+
+Même si nous avions une forte intuition lors du test du programme en mode "normal" nous en avons maintenant la certitude de la présence du mode root. Par contre  nous ne savons pas encore comment y accéder et si nous le pouvons en mode normal. Afin de vérifier notre hypothèse, nous avons parcouru le code déconstruit par Ghidra afin de trouver un lien entre la fonction \texttt{main} et \texttt{fnR} qui ouvre le mode root. Nous arrivons rapidement à la conclusion qu'il n'y a pas de lien entre les deux fonctions, et que de ce fait, nous ne pouvons pas accéder au mode root via une utilisation normale du programme. \\
+Nous décidons donc de tenter une approche plus officieuse en exploitant le buffer overflow du programme. En effet, au cours des tests en conditions normales, nous avons remarqué que le programme plantait si un trop grand nombre de caractères était rentré lors de la confirmation de l'utilisateur. Cela nous indique que le code ne gère pas proprement ce cas-là et donc le kernel de l'OS prend le relais en le faisant planter afin de préserver l'espace mémoire. En regardant plus attentivement le code à cet endroit sur Ghidra, nous remarquons que l'entrée de l'utilisateur est récupérée avec \texttt{scanf}, une fonction dont l'utilisation est dangereuse car elle lit toute la chaîne de caractères rentrée par l'utilisateur, sans limite de taille, puis la place dans une variable qui, elle, a une limite de taille. Ce qui dépasse écrase ce qui est présent et si, à cet endroit, se trouve un return alors nous pouvons exécuter du code arbitrairement en spécifiant l'adresse du code que nous voulons exécuter. Pour ce faire, nous exécutons le programme avec GDB.\\
+Nous devons dans un premier temps savoir quelle est la taille maximale du buffer. Pour cela, nous regardons le code déconstruit par Ghidra. La fonction \texttt{validate} nous indique que le buffer est de 28 octets. Nous regardons par la suite comment est allouée la stack de la fonction. Avec GDB nous pouvons voir qu'elle fait 40 octets de long dont 28 sont pris par le buffer, viennent ensuite 4 octets de padding, enfin se trouvent les 4 octets pour l'EBP, un pointeur qui nous permet d'accéder aux variables locales. Le plus important se trouve juste après l'EBP : l'adresse retour, elle aussi sur 4 octets. Avec ces conclusions, nous pouvons en déduire que pour modifier l'adresse de retour, nous devons écrire sur 36 octets puis ajouter l'adresse que nous voulons. Maintenant que nous savons les détails de la pile, nous devons connaître l'adresse de la fonction validate, que nous voulons exécuter. Nous l'obtenons avec GDB en tapant \texttt{print fnR}. Maintenant que nous avons la taille d'écriture et l'adresse de la fonction, nous pouvons exploiter le buffer overflow (voir figure \ref{code_buffer_overflow}).Afin de gagner du temps, nous créons un petit programme python qui permet de généger un input de la bonne taille et avec à la fin l'addresse de la fonction \texttt{fnR} (voir figure \ref{user_input})\\
+Pour savoir s'il fonctionne, nous regardons simplement si nous arrivons à rentrer dans le terminal root.
+
+
+\begin{figure}[H]
+    \centering
+    \begin{minted}{python}
+import sys
+import struct
+
+fnR_addr = 0x5655623b
+
+payload = b'A' * 32 + struct.pack('<I', fnR_addr)
+sys.stdout.buffer.write(payload)
+    \end{minted}
+    \caption{Programme \texttt{overflow.bin} pour générer un input}
+    \label{user_input}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \begin{minted}{bash}
+gdb ./door-locker
+run 123 123 < overflow.bin
+
+You entered 123 and 123. 
+Do you agree ? (Y,n):
+Opened.
+Be careful, you are ROOT !
+
+[Detaching after vfork from child process 7918]
+SUPPOSED ROOT SHELL >
+    \end{minted}
+    \caption{Entré en mode root avec un buffer overflow}
+    \label{code_buffer_overflow}
+\end{figure}
+
+\section{Chemins en clair}
+
+Afin de nous guider dans l'étude du programme, nous pouvons utiliser la commande \texttt{strings} qui nous permet de voir toutes les chaînes de caractères du programme sans avoir besoin de Ghidra. Cela a un intérêt car elles nous permettent de savoir plus en détail le fonctionnement du programme. Par exemple, même si nous avons vu dans les tests normaux \texttt{No root}, rien ne prouve qu'il y ait bien une section root, mais comme nous avons la phrase \texttt{Be careful, you are ROOT!}, nous avons la confirmation qu'il y a bien une partie root. De plus, comme cela liste aussi les librairies, nous pouvons potentiellement tenter une attaque en remplaçant une librairie par une fausse afin de soutirer d'autres informations (voir figure \ref{strings}).
+
+\begin{figure}[H]
+    \centering
+    \begin{minted}{bash}
+strings ./door-locked
+
+td0!
+/lib/ld-linux.so.2
+_IO_stdin_used
+__libc_start_main
+strcmp
+puts
+printf
+
+...
+
+strtol
+__isoc99_scanf
+The door is locked.
+Opened.
+No root.
+Be careful, you are ROOT !
+Valid access.
+Checking values
+/usr/bin/env PS1="SUPPOSED ROOT SHELL > " python3 -c 'import pty; pty.spawn(["/bin/bash", "--norc"])'
+You entered %s and %s. 
+Do you agree ? (Y,n):
+Usage : client <chiffre0> <chiffre1>
+GCC: (Debian 12.2.0-14) 12.2.0
+    \end{minted}
+    \caption{Utilsiation de la commande \texttt{strings}}
+    \label{strings}
+\end{figure}
+
+\chapter{Catégorisation des risques}
+
+Nous faisons le choix de catégoriser les failles de sécurité selon deux critères : la probabilité qu'elles soient exploitées et l'incidence de leur exploitation. En effet, il se peut qu'une faille soit exploitée mais que son impact soit limité, par exemple une attaque par brute force. Dans notre cas, cela prendrait énormément de temps, alors que l'attaque par buffer overflow est beaucoup plus rapide et chirurgicale.
+
+
+\begin{figure}[H]
+    \centering
+    \begin{tabular}{c|c|c}
+        Faille & Exploitation & Incidence \\ \hline
+        Buffer overflow & Haute & Haute \\ 
+        Absence de logs & Moyenne & Basse \\
+        Input utilisateur trop long & Haut & Moyenne \\
+        Strings en clairs & Faible & Faible \\ 
+    \end{tabular}
+    \caption{Catégorisation des risques}
+    \label{cat_risque}
+\end{figure}
+
+Le buffer overflow est certes la plus compliquée des failles à mettre en place, mais c'est la plus rentable. Nous devons certes trouver la taille maximale du buffer et l'adresse précise du code que nous voulons exécuter, mais le résultat est à la hauteur des espérances : l'accès au root du programme. L'input trop long d'un utilisateur est hautement probable car elle peut provenir aussi bien d'un utilisateur malveillant que bienveillant. L'incidence est moyenne car le programme plante, il n'expose pas de partie critique du code comme le buffer overflow. L'absence de log n'est pas à proprement parler une faille de sécurité, mais relève plus de la mauvaise conception. En effet, cela rendra le travail plus compliqué lors de l'audit postérieur à une attaque par exemple. Mais ce n'est pas à proprement parler une faille de sécurité.
+
+
+
+
+\chapter{Limitations des risques}
+
+
+\chapter*{Conclusion}
+\addcontentsline{toc}{chapter}{Conclusion}
+
+
 \end{document}
