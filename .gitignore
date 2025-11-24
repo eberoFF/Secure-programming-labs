@@ -7,3 +7,14 @@
 *.lock
 *.lock~
 *.rep/
+
+#latex
+*.aux
+*.fdb_latexmk
+*.fls
+*.lof
+*.log
+*.out
+/*/*/*.pdf
+*.synctex.gz
+*.toc
