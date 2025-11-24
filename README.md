@@ -8,7 +8,7 @@ GIT repo for project labs in secure programing.
 ## Authors
 
 - [@Eloan TREVOUX](https://forgens.univ-ubs.fr/gitlab/e2103652)
-- [@Lyan RYLEWSKY](https://forgens.univ-ubs.fr/gitlab/e2100011) Le GOAT
+- [@Lyan RYLEWSKY](https://forgens.univ-ubs.fr/gitlab/e2100011)
 
 
 
