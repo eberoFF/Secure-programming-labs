@@ -21,10 +21,10 @@ int main(int argc, char * argv[]) {
 
     if (argc == 3) {
         check = validate(argv);
-        if (check == 0) {
+        if (check == 1) {
             puts("\nChecking values");
-            in0   = atoi(argv[2]);
-            in1   = atoi(argv[1]);
+            strtol(argv[2],NULL, in0);
+            strtol(argv[1],NULL, in1);
             check = fnchck(in1, in0);
             if (check == 0xf) {
                 fngrt();

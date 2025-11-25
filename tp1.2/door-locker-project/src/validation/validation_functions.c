@@ -26,8 +26,13 @@ int fnchck(int a, int b) {
 }
 
 int validate(char * argv[]) {
+    int a;
     char buffer[20];
     printf("You entered %s and %s. \nDo you agree ? (Y,n):\n", argv[1], argv[2]);
-    scanf("%s", buffer);
+    if (fgets(buffer,sizeof(buffer), stdin)==NULL){
+        printf("Erreur lecture");
+    }
+    a=strcmp(buffer, "Y") && strcmp(buffer, "y");
+    printf("%d \n",a);
     return strcmp(buffer, "Y") && strcmp(buffer, "y");
 }
