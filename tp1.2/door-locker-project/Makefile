@@ -10,10 +10,12 @@
 
 CC = gcc
 
+
+CURDIR="/media/tim/Data/Documents/Travail scolaire/M1/project/tp1.2/door-locker-project"
 DEBUGFLAGS = -fdebug-prefix-map=$(CURDIR)=. -ggdb
 BASECFLAGS = -O1 -Wextra -Wall -Isrc/validation -Isrc/action
-LEGCFLAGS  = # To be filled
-LEGLDFLAGS = # To be filled
+LEGCFLAGS  = -fstack-protector-strong
+LEGLDFLAGS = -g -fsanitize=leak
 
 CFLAGS  = $(BASECFLAGS) $(DEBUGFLAGS) $(LEGCFLAGS)
 LDFLAGS = $(LEGLDFLAGS)
