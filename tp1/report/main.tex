@@ -198,6 +198,16 @@ GCC: (Debian 12.2.0-14) 12.2.0
     \label{strings}
 \end{figure}
 
+
+\section{Authetification trop faible}
+
+Le programme compare uniquement ses entrées entre elles, il n'y a pas de secret, conservé par un méthode cryptographique forte (hachage, chiffrement). Un attaquant potentiel peut simplement contourner cette étape en retrant deux valeurs arbitraire identiques. De plus les deux valeurs rentrées transitent en clair dans le code, rien ne prouve qu'elles arrivent intègre à la fonction de validation. De plus, il n'y a pas de vérification de la provenance, le programme accepte toutes les entrées, il n'y a pas de vérification pour confirmer que l'input vient bien des capteurs métériels. 
+
+
+\section{Fonction \texttt{fnR}}
+
+La fonction \texttt{fnR} permet de rentrer en mode root. Elle n'a rien à faire dans le programme. Elle n'est jamais appelée dans le flot normal du programme et un programme de vérouillage de porte, ne doit pas avoir d'autorisation d'élévations des privilèges.  
+
 \chapter{Catégorisation des risques}
 
 Nous faisons le choix de catégoriser les failles de sécurité selon deux critères : la probabilité qu'elles soient exploitées et l'incidence de leur exploitation. En effet, il se peut qu'une faille soit exploitée mais que son impact soit limité, par exemple une attaque par brute force. Dans notre cas, cela prendrait énormément de temps, alors que l'attaque par buffer overflow est beaucoup plus rapide et chirurgicale.
@@ -211,21 +221,40 @@ Nous faisons le choix de catégoriser les failles de sécurité selon deux crit�
         Absence de logs & Moyenne & Basse \\
         Input utilisateur trop long & Haut & Moyenne \\
         Strings en clairs & Faible & Faible \\ 
+        Authentification trop faible & Haute & Haute \\
+        Backdoor de \texttt{fnR} & Haute & Haute \\
     \end{tabular}
     \caption{Catégorisation des risques}
     \label{cat_risque}
 \end{figure}
 
-Le buffer overflow est certes la plus compliquée des failles à mettre en place, mais c'est la plus rentable. Nous devons certes trouver la taille maximale du buffer et l'adresse précise du code que nous voulons exécuter, mais le résultat est à la hauteur des espérances : l'accès au root du programme. L'input trop long d'un utilisateur est hautement probable car elle peut provenir aussi bien d'un utilisateur malveillant que bienveillant. L'incidence est moyenne car le programme plante, il n'expose pas de partie critique du code comme le buffer overflow. L'absence de log n'est pas à proprement parler une faille de sécurité, mais relève plus de la mauvaise conception. En effet, cela rendra le travail plus compliqué lors de l'audit postérieur à une attaque par exemple. Mais ce n'est pas à proprement parler une faille de sécurité.
+Le buffer overflow est certes la plus compliquée des failles à mettre en place, mais c'est la plus rentable. Nous devons certes trouver la taille maximale du buffer et l'adresse précise du code que nous voulons exécuter, mais le résultat est à la hauteur des espérances : l'accès au root du programme.\\
+ L'input trop long d'un utilisateur est hautement probable car elle peut provenir aussi bien d'un utilisateur malveillant que bienveillant. L'incidence est moyenne car le programme plante, il n'expose pas de partie critique du code comme le buffer overflow. \\
+L'absence de log n'est pas à proprement parler une faille de sécurité, mais relève plus de la mauvaise conception. En effet, cela rendra le travail plus compliqué lors de l'audit postérieur à une attaque par exemple. Mais ce n'est pas à proprement parler une faille de sécurité.\\
+Avoir les strings du programme en clair ne met pas en danger le bon fonctionnement de ce dernier. Mais cela permet de donner des indications sur son fonctionnement, comme la présence d'un espace root, l'utilsation de librairies...\\
 
+\newpage
+
+Le programme n'authentifie pas l'utilisateur, tout le monde qui a compris son fonctionnement, peut rentrer. De plus, il n'y a pas de vérification de secret conservé en son sein. Les valeurs sont dites provenir des capteurs mais rien ne le prouve, elles peuvent très bien être modifiés voire provenir d'une autre source. \\
+C'est par la fonction \texttt{fnR} que nous pouvons avoir une élévation de privilège après l'utilisation du buffer overflow. Sa présence telle quelle est inaceptable dans un code un minipum sécurisé. Il faut soit la retirer soit la sécurisé beaucoup plus. 
 
 
 
 \chapter{Limitations des risques}
 
+Le risque principal du programme est le buffer overflow de la fonction \texttt{validate}. La méthode la plus simple pour boucher cette faille est premièrement de remplacer \texttt{scanf} par \texttt{fgets} puis d'ajouter une condition qui permet de vérifier que la taille de l'input n'est pas trop grande. \\
+Pour éviter que le programme plante lorsque l'utilisateur rentre une chaîne de caractères trop longue, nous devons ajouter une assertion qui vérifie la longueur et qui, le cas échéant, dit à l'utilisateur que son input est trop long et de recommencer. Cela permet d'éviter que le programme plante. \\
+Ajouter les logs est une bonne pratique en termes de sécurité, car cela permet de faciliter le travail d'investigation ou d'audit et permet d'éviter la répudiation des actes comme par exemple une tentative d'attaque par force brute. \\
+Pour éviter d'avoir les strings en clair, le plus simple est de modifier les options de compilation pour y ajouter des flags de sécurité \texttt{-s -fvisibility=hidden -fPIE -fPI}. Cela permet d'enlever les symboles de debug. La méthode la plus radicale est de chiffrer ces données directement.\\
+Le programme doit impérativement vérifier ses entrées, aussi bien leurs intégrité et leur autheticité de leur provenance. Cela permet de comblé une faille majeur. Actuellement le programme ne fait pas d'authetification. Il compare deux valeurs. Pour faire de l'authentification il faut qu'il compare les valeurs avec un secret, cheose qu'il ne fait pas. \\
+Pour enlever la backdoor de la fonction \texttt{fnR}, il faut simplement enlever d programme cette fonction. \\
+
 
 \chapter*{Conclusion}
 \addcontentsline{toc}{chapter}{Conclusion}
+
+Au final, ce TP nous a permis de voir concrètement comment une faille comme le buffer overflow peut être exploitée et pourquoi elle représente un vrai danger. On a aussi compris que même un petit programme comme \texttt{door-locker} peut contenir des failles sérieuses si les entrées ne sont pas correctement vérifiées. Les tests, l’analyse avec Ghidra et GDB, puis la mise en place de l’attaque montrent bien que la sécurité ne doit jamais être négligée. \\
+En parallèle, on a vu que des pratiques simples comme l’ajout de logs, la vérification des tailles d’input ou encore la compilation avec des options de sécurité permettent déjà de réduire les risques. Ce TP montre donc l’importance de combiner rétro‑ingénierie et bonnes pratiques de programmation pour mieux comprendre et limiter les failles.
 
 
 \end{document}
