@@ -10,7 +10,7 @@
 
 CC = gcc
 
-CURDIR="/ubs/home/etud/2021/e2100011/Mes documents/Master/M1/Secure Programming/Project Lab/project/tp1.2/door-locker-project"
+CURDIR="/media/tim/Data/Documents/Travail scolaire/M1/project/tp1.2/door-locker-project"
 DEBUGFLAGS = -fdebug-prefix-map=$(CURDIR)=. -ggdb
 BASECFLAGS = -O1 -Wextra -Wall -Isrc/validation -Isrc/action
 LEGCFLAGS  = -fno-stack-protector -z execstack -no-pie -fno-PIE
