@@ -16,17 +16,7 @@
 #include "action_functions.h"
 #include "validation_functions.h"
 
-/**
-* @brief Fonction utilitaire de journalisation vers stderr pour la validation.
-* @brief Pointeur global vers le fichier de log.
-*/
-
 FILE *log_file = NULL;
-
-/**
-* @brief Fonction utilitaire de journalisation dans le fichier log_file.
-* @param message Le message à enregistrer.
-*/
 
 void log_action(const char *message) {
     if (log_file) {
@@ -35,7 +25,7 @@ void log_action(const char *message) {
         time(&timer);
         strftime(buffer, 26, "%Y-%m-%d %H:%M:%S", localtime(&timer));
         fprintf(log_file, "[LOG %s] %s\n", buffer, message);
-        fflush(log_file); // Force l'écriture immédiate
+        fflush(log_file);
         }
 }
 
@@ -45,6 +35,7 @@ int main(int argc, char * argv[]) {
     int in1;
 
     if (argc == 3) {
+        // ouverture du fichier log
         log_file = fopen("door-locker.log", "a");
 
         log_action("Program started with 2 arguments.");
@@ -52,8 +43,8 @@ int main(int argc, char * argv[]) {
         if (check == 0) {
             log_action("User validated the action (Y/y).");
             puts("\nChecking values");
-            in0   = atoi(argv[2]);
-            in1   = atoi(argv[1]);
+            in0=strtol(argv[2],NULL, 10);
+            in1=strtol(argv[1],NULL, 10);
             check = fnchck(in1, in0);
             if (check == 0xf) {
                 log_action("ACCESS GRANTED (fnchck returned 0xf).");

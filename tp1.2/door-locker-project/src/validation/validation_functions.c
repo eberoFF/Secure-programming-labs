@@ -32,8 +32,7 @@ int validate(char * argv[]) {
     if (fgets(buffer, sizeof(buffer), stdin) == NULL) { 
         return 1; }
         size_t len = strlen(buffer);
-        if (len > 0 && buffer[len-1] == '\n')
-        {
+        if (len > 0 && buffer[len-1] == '\n'){
             buffer[--len] = '\0';
         }
     return strcmp(buffer, "Y") && strcmp(buffer, "y");
