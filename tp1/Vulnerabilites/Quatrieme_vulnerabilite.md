@@ -87,3 +87,12 @@ Breakpoint 1, 0x56556317 in main ()
 (gdb) print &main
 $2 = (<text variable, no debug info> *) 0x56556306 <main>
 
+# Lien avec le cours : 
+
+Application à door-locker : L'attaque identifiée (ret2func vers fnR) est une forme simplifiée de ROP. Même avec toutes les protections actives, si l'attaquant peut :
+
+1. Fuiter une adresse (leak)
+2. Calculer l'offset vers fnR
+3. Écraser l'adresse de retour
+
+→ L'exploitation reste possible.
