@@ -12,66 +12,78 @@ Stack:    No canary found
 NX:       NX disabled / Not found
 PIE:      No PIE
 
-1. Absence de Stack Canaries (Stack Protector):
-Aucune valeur aléatoire n'est placée sur la pile entre les buffers locaux et les données critiques (EBP sauvegardé, adresse de retour). Si cette protection était active, le code ressemblerait à:
-; Hypothétique avec stack canary
-MOV EAX, gs:[0x14]     ; Charge le canary depuis TLS
-MOV [EBP-0xC], EAX     ; Place le canary sur la pile
-; ... code de la fonction ...
-MOV EAX, [EBP-0xC]     ; Recharge le canary
-XOR EAX, gs:[0x14]     ; Vérifie qu'il n'a pas changé
-JNE __stack_chk_fail   ; Termine si corrompu
+; PROLOGUE avec canary (ce qu'on devrait voir si protégé)
+push   ebp
+mov    ebp, esp
+sub    esp, <taille>
+mov    eax, gs:[0x14]      ; OU fs:[0x28] sur certains systèmes
+mov    [ebp-0xC], eax      ; Stockage du canary
 
-2. Absence de Protections NX/DEP (Non-Executable Stack):
-Bien que non strictement nécessaire pour l'exploitation identifiée (nous réutilisons du code existant via fnR(), pas d'injection de shellcode), l'absence de NX permettrait à un attaquant plus sophistiqué d'injecter et d'exécuter du code machine arbitraire directement sur la pile.
+; ÉPILOGUE avec canary (ce qu'on devrait voir si protégé)
+mov    eax, [ebp-0xC]
+xor    eax, gs:[0x14]
+jne    __stack_chk_fail    ; Appel si canary corrompu
+leave
+ret
 
-3. Absence de PIE (Position Independent Executable):
-Le binaire est chargé à une adresse fixe (0x00010000). Les adresses de toutes les fonctions sont donc prévisibles et identiques à chaque exécution. Cela facilite grandement l'exploitation car l'adresse de fnR() (0x0001123b) est toujours la même.
-Avec PIE et ASLR actifs, cette adresse changerait à chaque exécution, rendant l'exploitation moins triviale (nécessitant une fuite d'adresse préalable).
+1. Absence de Stack Canary - Preuve par le Code Assembleur
+Méthode d'analyse
+Un stack canary se manifeste dans le code assembleur par un schéma caractéristique au début et à la fin de chaque fonction vulnérable :
+Analyse de validate (fonction vulnérable)
 
-(gdb) disas validate
-Dump of assembler code for function validate:
-   0x000012b6 <+0>:	push   %esi
-   0x000012b7 <+1>:	push   %ebx
-   0x000012b8 <+2>:	sub    $0x28,%esp
-   0x000012bb <+5>:	call   0x10f0 <__x86.get_pc_thunk.bx>
-   0x000012c0 <+10>:	add    $0x2d34,%ebx
-   0x000012c6 <+16>:	mov    0x34(%esp),%eax
-   0x000012ca <+20>:	push   0x8(%eax)
-   0x000012cd <+23>:	push   0x4(%eax)
-   0x000012d0 <+26>:	lea    -0x1f1c(%ebx),%eax
-   0x000012d6 <+32>:	push   %eax
-   0x000012d7 <+33>:	call   0x1050 <printf@plt>
-   0x000012dc <+38>:	add    $0x8,%esp
-   0x000012df <+41>:	lea    0x14(%esp),%esi
-   0x000012e3 <+45>:	push   %esi
-   0x000012e4 <+46>:	lea    -0x1f9d(%ebx),%eax
-   0x000012ea <+52>:	push   %eax
-   0x000012eb <+53>:	call   0x1090 <__isoc99_scanf@plt>
-   0x000012f0 <+58>:	add    $0x8,%esp
-   0x000012f3 <+61>:	lea    -0x1f9a(%ebx),%eax
-   0x000012f9 <+67>:	push   %eax
-   0x000012fa <+68>:	push   %esi
-   0x000012fb <+69>:	call   0x1030 <strcmp@plt>
-   0x00001300 <+74>:	add    $0x34,%esp
-   0x00001303 <+77>:	pop    %ebx
-   0x00001304 <+78>:	pop    %esi
-   0x00001305 <+79>:	ret
-End of assembler dump.
+validate:
+   0x000012b6 <+0>:    push   %esi
+   0x000012b7 <+1>:    push   %ebx
+   0x000012b8 <+2>:    sub    $0x28,%esp        ; Allocation du buffer
+   0x000012bb <+5>:    call   __x86.get_pc_thunk.bx
+   ; ... code ...
+   0x00001300 <+74>:   add    $0x34,%esp
+   0x00001303 <+77>:   pop    %ebx
+   0x00001304 <+78>:   pop    %esi
+   0x00001305 <+79>:   ret                      ; Retour SANS vérification
 
-Preuve : Aucune instruction mov gs:0x14, eax avant sub esp → Pas de canary
+Constats :
+
+* Aucun accès au segment gs: ou fs: dans tout le prologue
+* Aucune comparaison avant le ret avec appel potentiel à __stack_chk_fail
+* La fonction __stack_chk_fail n'apparaît pas dans les imports du binaire (.dynsym ne la contient pas)
+
+Vérification via les symboles importés (Ghidra)
+Dans la section .dynstr, on trouve :
+strcmp, puts, printf, __cxa_finalize, exit, strtol, __isoc99_scanf, system
+
+__stack_chk_fail est absent → Confirmation qu'aucune protection canary n'est liée.
+
+2. Absence de PIE - Analyse Nuancée
+
+Preuve par les adresses d'exécution (GDB)
 
 (gdb) print main
-$2 = {<text variable, no debug info>} 0x1306 <main>
-(gdb) print validate
-$3 = {<text variable, no debug info>} 0x12b6 <validate>
+\$2 = {<text variable, no debug info>} 0x1306 
 (gdb) print fnR
-$4 = {<text variable, no debug info>} 0x123b <fnR>
+\$4 = {<text variable, no debug info>} 0x123b
 
-Preuve 2: Absence de PIE - Adresses fixes (commencent par 0x56556...) → Pas de PIE
+Ces adresses (0x1306, 0x123b) sont les offsets relatifs dans le binaire. Pour vérifier si PIE + ASLR sont efficaces, il faut examiner les adresses à l'exécution :
 
-Résumé des preuves GDB :
+(gdb) break main
+Breakpoint 1 at 0x1317
+(gdb) run 1 1 
+Starting program: /ubs/fukuisaurus/home.1/1/e2100011/Mes documents/Master/M1/Secure Programming/Project Lab/tp1/door-locker 1 1
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib64/libthread_db.so.1".
 
-    disas validate → Pas de gs:0x14 = Pas de Canary
+Breakpoint 1, 0x56556317 in main ()
+Missing rpms, try: dnf --enablerepo='*debug*' install glibc-debuginfo-2.34-231.el9_7.2.i686
+(gdb) print &main
+$1 = (<text variable, no debug info> *) 0x56556306 <main>
+(gdb) run 1 1 
+The program being debugged has been started already.
+Start it from the beginning? (y or n) y
+Starting program: /ubs/fukuisaurus/home.1/1/e2100011/Mes documents/Master/M1/Secure Programming/Project Lab/tp1/door-locker 1 1
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib64/libthread_db.so.1".
 
-    print fnR → Adresse fixe = Pas de PIE
+Breakpoint 1, 0x56556317 in main ()
+(gdb) print &main
+$2 = (<text variable, no debug info> *) 0x56556306 <main>
+
