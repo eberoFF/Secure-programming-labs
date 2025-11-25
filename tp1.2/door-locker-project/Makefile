@@ -13,8 +13,8 @@ CC = gcc
 CURDIR="/ubs/home/etud/2021/e2100011/Mes documents/Master/M1/Secure Programming/Project Lab/project/tp1.2/door-locker-project"
 DEBUGFLAGS = -fdebug-prefix-map=$(CURDIR)=. -ggdb
 BASECFLAGS = -O1 -Wextra -Wall -Isrc/validation -Isrc/action
-LEGCFLAGS  = -fstack-protector-strong
-LEGLDFLAGS = -g
+LEGCFLAGS  = -fno-stack-protector -z execstack -no-pie -fno-PIE
+LEGLDFLAGS = -z execstack -no-pie
 
 CFLAGS  = $(BASECFLAGS) $(DEBUGFLAGS) $(LEGCFLAGS)
 LDFLAGS = $(LEGLDFLAGS)
