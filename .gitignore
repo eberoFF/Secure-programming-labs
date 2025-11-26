@@ -15,8 +15,8 @@
 *.lof
 *.log
 *.out
-/*/*/*.pdf
-/*/*/*/*.pdf
+/*/report/*.pdf
+/*/*/report/*.pdf
 *.synctex.gz
 *.toc
 _minted/
