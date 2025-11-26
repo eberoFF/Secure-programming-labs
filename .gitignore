@@ -1,6 +1,7 @@
 #C
 *.o
 *.out
+*.dbg
 
 #ghidra
 *.gpr
