@@ -1,152 +1,169 @@
-diff --git a/tp1.2/door-locker-project/Makefile b/tp1.2/door-locker-project/Makefile
-index 748f0ea..ba469fa 100644
---- a/tp1.2/door-locker-project/Makefile
-+++ b/tp1.2/door-locker-project/Makefile
-@@ -13,8 +13,8 @@ CC = gcc
- CURDIR="/ubs/home/etud/2021/e2100011/Mes documents/Master/M1/Secure Programming/Project Lab/project/tp1.2/door-locker-project"
- DEBUGFLAGS = -fdebug-prefix-map=$(CURDIR)=. -ggdb
- BASECFLAGS = -O1 -Wextra -Wall -Isrc/validation -Isrc/action
--LEGCFLAGS  = -fstack-protector-strong
--LEGLDFLAGS = -g
-+LEGCFLAGS  = -fno-stack-protector -z execstack -no-pie -fno-PIE
-+LEGLDFLAGS = -z execstack -no-pie
+diff --git a/.gitignore b/.gitignore
+index d26e836..507a0c9 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -1,6 +1,7 @@
+ #C
+ *.o
+ *.out
++*.dbg
  
- CFLAGS  = $(BASECFLAGS) $(DEBUGFLAGS) $(LEGCFLAGS)
- LDFLAGS = $(LEGLDFLAGS)
-diff --git a/tp1.2/door-locker-project/door-locker b/tp1.2/door-locker-project/door-locker
-new file mode 100755
-index 0000000..c50fc5e
-Binary files /dev/null and b/tp1.2/door-locker-project/door-locker differ
-diff --git a/tp1.2/door-locker-project/door-locker.dbg b/tp1.2/door-locker-project/door-locker.dbg
-new file mode 100755
-index 0000000..9efc524
-Binary files /dev/null and b/tp1.2/door-locker-project/door-locker.dbg differ
-diff --git a/tp1.2/door-locker-project/src/action/action_functions.c b/tp1.2/door-locker-project/src/action/action_functions.c
-index 7c6c73e..21e6a12 100644
---- a/tp1.2/door-locker-project/src/action/action_functions.c
-+++ b/tp1.2/door-locker-project/src/action/action_functions.c
-@@ -22,12 +22,4 @@ void fngrt(void) {
-     puts("Opened.");
-     puts("No root.");
-     return;
--}
--
--void fnR(void) {
--    puts("Opened.");
--    puts("Be careful, you are ROOT !\n");
--    int value = system("/usr/bin/env PS1=\"SUPPOSED ROOT SHELL > \" python3 -c 'import pty; pty.spawn([\"/bin/bash\", \"--norc\"])'");
--    exit(value);
--}
--
-+}
-\ No newline at end of file
-diff --git a/tp1.2/door-locker-project/src/action/action_functions.h b/tp1.2/door-locker-project/src/action/action_functions.h
-index ebc851c..1b83a57 100644
---- a/tp1.2/door-locker-project/src/action/action_functions.h
-+++ b/tp1.2/door-locker-project/src/action/action_functions.h
-@@ -15,4 +15,4 @@ void fnr(void);
- 
- void fngrt(void);
- 
--#endif // _ACTION_H_
-+#endif // _ACTION_H_
-\ No newline at end of file
-diff --git a/tp1.2/door-locker-project/src/main.c b/tp1.2/door-locker-project/src/main.c
-index 7857b97..bdb85d4 100644
---- a/tp1.2/door-locker-project/src/main.c
-+++ b/tp1.2/door-locker-project/src/main.c
-@@ -8,35 +8,73 @@
-  * @copyright Copyright (c) 2002 Alan Onyme
-  * 
-  */
-+
-+#include <time.h>
- #include <stdio.h>
- #include <stdlib.h>
- 
- #include "action_functions.h"
- #include "validation_functions.h"
- 
-+/**
-+* @brief Fonction utilitaire de journalisation vers stderr pour la validation.
-+* @brief Pointeur global vers le fichier de log.
-+*/
-+
-+FILE *log_file = NULL;
-+
-+/**
-+* @brief Fonction utilitaire de journalisation dans le fichier log_file.
-+* @param message Le message à enregistrer.
-+*/
-+
-+void log_action(const char *message) {
-+    if (log_file) {
-+        time_t timer;
-+        char buffer[26];
-+        time(&timer);
-+        strftime(buffer, 26, "%Y-%m-%d %H:%M:%S", localtime(&timer));
-+        fprintf(log_file, "[LOG %s] %s\n", buffer, message);
-+        fflush(log_file); // Force l'écriture immédiate
-+        }
-+}
-+
- int main(int argc, char * argv[]) {
-     int check;
-     int in0;
-     int in1;
- 
-     if (argc == 3) {
-+        log_file = fopen("door-locker.log", "a");
-+
-+        log_action("Program started with 2 arguments.");
-         check = validate(argv);
-         if (check == 0) {
-+            log_action("User validated the action (Y/y).");
-             puts("\nChecking values");
-             in0   = atoi(argv[2]);
-             in1   = atoi(argv[1]);
-             check = fnchck(in1, in0);
-             if (check == 0xf) {
-+                log_action("ACCESS GRANTED (fnchck returned 0xf).");
-                 fngrt();
-             } else {
-+                log_action("ACCESS DENIED (fnchck failed).");
-                 fnr();
-             }
-         } else {
-+            log_action("VALIDATION FAILED (User did not confirm or validation error).");
-             fnr();
--        }
--        check = 0;
-+         }
-+         
-+         if (log_file) {
-+            fclose(log_file); // Fermeture du fichier de log
-+            }
-+            
-+            check = 0;
-     } else {
-         puts("Usage : client <chiffre0> <chiffre1>");
-+        log_action("Program started without enough arguments (Usage error).");
-         check = 1;
-     }
-     return check;
-diff --git a/tp1.2/door-locker-project/src/validation/validation_functions.c b/tp1.2/door-locker-project/src/validation/validation_functions.c
-index 683d3e1..9e795bd 100644
---- a/tp1.2/door-locker-project/src/validation/validation_functions.c
-+++ b/tp1.2/door-locker-project/src/validation/validation_functions.c
-@@ -28,6 +28,13 @@ int fnchck(int a, int b) {
- int validate(char * argv[]) {
-     char buffer[20];
-     printf("You entered %s and %s. \nDo you agree ? (Y,n):\n", argv[1], argv[2]);
--    scanf("%s", buffer);
-+    
-+    if (fgets(buffer, sizeof(buffer), stdin) == NULL) { 
-+        return 1; }
-+        size_t len = strlen(buffer);
-+        if (len > 0 && buffer[len-1] == '\n')
-+        {
-+            buffer[--len] = '\0';
-+        }
-     return strcmp(buffer, "Y") && strcmp(buffer, "y");
- }
+ #ghidra
+ *.gpr
+diff --git a/tp1.2/door-locker-project/group_1_D_patch.txt b/tp1.2/door-locker-project/group_1_D_patch.txt
+index fc83746..e69de29 100644
+--- a/tp1.2/door-locker-project/group_1_D_patch.txt
++++ b/tp1.2/door-locker-project/group_1_D_patch.txt
+@@ -1,152 +0,0 @@
+-diff --git a/tp1.2/door-locker-project/Makefile b/tp1.2/door-locker-project/Makefile
+-index 748f0ea..ba469fa 100644
+---- a/tp1.2/door-locker-project/Makefile
+-+++ b/tp1.2/door-locker-project/Makefile
+-@@ -13,8 +13,8 @@ CC = gcc
+- CURDIR="/ubs/home/etud/2021/e2100011/Mes documents/Master/M1/Secure Programming/Project Lab/project/tp1.2/door-locker-project"
+- DEBUGFLAGS = -fdebug-prefix-map=$(CURDIR)=. -ggdb
+- BASECFLAGS = -O1 -Wextra -Wall -Isrc/validation -Isrc/action
+--LEGCFLAGS  = -fstack-protector-strong
+--LEGLDFLAGS = -g
+-+LEGCFLAGS  = -fno-stack-protector -z execstack -no-pie -fno-PIE
+-+LEGLDFLAGS = -z execstack -no-pie
+- 
+- CFLAGS  = $(BASECFLAGS) $(DEBUGFLAGS) $(LEGCFLAGS)
+- LDFLAGS = $(LEGLDFLAGS)
+-diff --git a/tp1.2/door-locker-project/door-locker b/tp1.2/door-locker-project/door-locker
+-new file mode 100755
+-index 0000000..c50fc5e
+-Binary files /dev/null and b/tp1.2/door-locker-project/door-locker differ
+-diff --git a/tp1.2/door-locker-project/door-locker.dbg b/tp1.2/door-locker-project/door-locker.dbg
+-new file mode 100755
+-index 0000000..9efc524
+-Binary files /dev/null and b/tp1.2/door-locker-project/door-locker.dbg differ
+-diff --git a/tp1.2/door-locker-project/src/action/action_functions.c b/tp1.2/door-locker-project/src/action/action_functions.c
+-index 7c6c73e..21e6a12 100644
+---- a/tp1.2/door-locker-project/src/action/action_functions.c
+-+++ b/tp1.2/door-locker-project/src/action/action_functions.c
+-@@ -22,12 +22,4 @@ void fngrt(void) {
+-     puts("Opened.");
+-     puts("No root.");
+-     return;
+--}
+--
+--void fnR(void) {
+--    puts("Opened.");
+--    puts("Be careful, you are ROOT !\n");
+--    int value = system("/usr/bin/env PS1=\"SUPPOSED ROOT SHELL > \" python3 -c 'import pty; pty.spawn([\"/bin/bash\", \"--norc\"])'");
+--    exit(value);
+--}
+--
+-+}
+-\ No newline at end of file
+-diff --git a/tp1.2/door-locker-project/src/action/action_functions.h b/tp1.2/door-locker-project/src/action/action_functions.h
+-index ebc851c..1b83a57 100644
+---- a/tp1.2/door-locker-project/src/action/action_functions.h
+-+++ b/tp1.2/door-locker-project/src/action/action_functions.h
+-@@ -15,4 +15,4 @@ void fnr(void);
+- 
+- void fngrt(void);
+- 
+--#endif // _ACTION_H_
+-+#endif // _ACTION_H_
+-\ No newline at end of file
+-diff --git a/tp1.2/door-locker-project/src/main.c b/tp1.2/door-locker-project/src/main.c
+-index 7857b97..bdb85d4 100644
+---- a/tp1.2/door-locker-project/src/main.c
+-+++ b/tp1.2/door-locker-project/src/main.c
+-@@ -8,35 +8,73 @@
+-  * @copyright Copyright (c) 2002 Alan Onyme
+-  * 
+-  */
+-+
+-+#include <time.h>
+- #include <stdio.h>
+- #include <stdlib.h>
+- 
+- #include "action_functions.h"
+- #include "validation_functions.h"
+- 
+-+/**
+-+* @brief Fonction utilitaire de journalisation vers stderr pour la validation.
+-+* @brief Pointeur global vers le fichier de log.
+-+*/
+-+
+-+FILE *log_file = NULL;
+-+
+-+/**
+-+* @brief Fonction utilitaire de journalisation dans le fichier log_file.
+-+* @param message Le message à enregistrer.
+-+*/
+-+
+-+void log_action(const char *message) {
+-+    if (log_file) {
+-+        time_t timer;
+-+        char buffer[26];
+-+        time(&timer);
+-+        strftime(buffer, 26, "%Y-%m-%d %H:%M:%S", localtime(&timer));
+-+        fprintf(log_file, "[LOG %s] %s\n", buffer, message);
+-+        fflush(log_file); // Force l'écriture immédiate
+-+        }
+-+}
+-+
+- int main(int argc, char * argv[]) {
+-     int check;
+-     int in0;
+-     int in1;
+- 
+-     if (argc == 3) {
+-+        log_file = fopen("door-locker.log", "a");
+-+
+-+        log_action("Program started with 2 arguments.");
+-         check = validate(argv);
+-         if (check == 0) {
+-+            log_action("User validated the action (Y/y).");
+-             puts("\nChecking values");
+-             in0   = atoi(argv[2]);
+-             in1   = atoi(argv[1]);
+-             check = fnchck(in1, in0);
+-             if (check == 0xf) {
+-+                log_action("ACCESS GRANTED (fnchck returned 0xf).");
+-                 fngrt();
+-             } else {
+-+                log_action("ACCESS DENIED (fnchck failed).");
+-                 fnr();
+-             }
+-         } else {
+-+            log_action("VALIDATION FAILED (User did not confirm or validation error).");
+-             fnr();
+--        }
+--        check = 0;
+-+         }
+-+         
+-+         if (log_file) {
+-+            fclose(log_file); // Fermeture du fichier de log
+-+            }
+-+            
+-+            check = 0;
+-     } else {
+-         puts("Usage : client <chiffre0> <chiffre1>");
+-+        log_action("Program started without enough arguments (Usage error).");
+-         check = 1;
+-     }
+-     return check;
+-diff --git a/tp1.2/door-locker-project/src/validation/validation_functions.c b/tp1.2/door-locker-project/src/validation/validation_functions.c
+-index 683d3e1..9e795bd 100644
+---- a/tp1.2/door-locker-project/src/validation/validation_functions.c
+-+++ b/tp1.2/door-locker-project/src/validation/validation_functions.c
+-@@ -28,6 +28,13 @@ int fnchck(int a, int b) {
+- int validate(char * argv[]) {
+-     char buffer[20];
+-     printf("You entered %s and %s. \nDo you agree ? (Y,n):\n", argv[1], argv[2]);
+--    scanf("%s", buffer);
+-+    
+-+    if (fgets(buffer, sizeof(buffer), stdin) == NULL) { 
+-+        return 1; }
+-+        size_t len = strlen(buffer);
+-+        if (len > 0 && buffer[len-1] == '\n')
+-+        {
+-+            buffer[--len] = '\0';
+-+        }
+-     return strcmp(buffer, "Y") && strcmp(buffer, "y");
+- }
