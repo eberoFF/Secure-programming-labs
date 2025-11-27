@@ -1,0 +1,125 @@
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{fac_report}[2025/05/21]
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{graphicx}
+\usepackage{fullpage}
+\usepackage{eso-pic}
+\usepackage{floatpag} 
+\usepackage{amsmath}
+\usepackage{xcolor, soul}
+\usepackage{titlesec}
+\usepackage[a4paper, left=2.5cm, right=2.5cm, top=2.5cm, bottom=2.5cm]{geometry}
+\usepackage{titling}  % pour désactiver \maketitle
+\usepackage{fancyhdr} % si tu veux une en-tête/pied ensuite
+\usepackage{lastpage}
+\usepackage[absolute,overlay]{textpos}
+\usepackage[french]{babel}
+%\usepackage{caption}
+%\usepackage{biblatex}
+%\usepackage{csquotes}
+\usepackage{tikz}
+\usepackage{minted}
+
+
+
+
+\RequirePackage{floatpag}
+\floatpagestyle{fancy}
+\RequirePackage{xcolor}
+
+\makeatletter
+\newcommand{\thetitle}{\@title}
+\newcommand{\thetitletext}{\@title}
+\newcommand{\theauthorname}{\@author}
+\newcommand{\thedate}{\@date}
+%\AtBeginShipout{\if@floatpage\thispagestyle{fancy}\fi}
+    \let\ps@plain\ps@fancy
+\makeatother
+%sous titre page de garde
+\newcommand{\subtitle}[1]{\gdef\@subtitle{#1}}
+\newcommand{\thesubtitle}{\@subtitle}
+\subtitle{}
+
+%pieds de pages 
+\renewcommand{\chaptermark}[1]{}
+\renewcommand{\sectionmark}[1]{}
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\fancyfoot[L]{\thetitletext}
+\fancyfoot[R]{\thepage{} / \pageref{LastPage}}
+\makeatletter
+\let\ps@plain\ps@fancy
+\makeatother
+
+\newcommand{\marktitle}{
+\begin{titlepage}
+\begin{textblock*}{1 \linewidth}(0.2cm,1cm)
+\begin{minipage}{0.2\linewidth}
+\centering
+\includegraphics[width=8.0cm]{UBS SSI.png}
+\end{minipage}
+\begin{minipage}{0.6 \linewidth}
+ ~
+\end{minipage}
+\begin{minipage}{0.2\linewidth}
+\centering
+%\includegraphics[width=6.0cm]{UBS.jpeg}
+\end{minipage}
+\end{textblock*}
+\vspace*{10cm}
+\begin{center}
+\vspace*{0.1cm}
+ {\Huge \bfseries\thetitle\par}
+ \vspace{0.1cm}
+ {\Large\itshape\thesubtitle\par}
+\vspace{0.3cm}
+ {\Large\theauthor\par}
+\vspace{0.1cm}
+ {\Large\thedate\par}
+\end{center}
+\begin{textblock*}{1 \linewidth}(2.7cm,25cm)
+ {\Large \href{mailto:rylewski.e2100011@etud.univ-ubs.fr}{rylewski.e2100011@etud.univ-ubs.fr} \\ \href{mailto:trevoux.e2103652@etud.univ-ubs.fr}{trevoux.e2103652@etud.univ-ubs.fr}}
+\end{textblock*}
+\end{titlepage}
+}
+
+\newcommand{\sommaire}{
+    \tableofcontents
+    \thispagestyle{empty}
+    \newpage
+}
+
+\newcommand{\AutoToc}{
+%\cleardoublepage
+\pagenumbering{Roman}
+\fancyfoot[L]{\thetitletext}
+\fancyfoot[C]{}
+\fancyfoot[R]{\thepage}
+\tableofcontents
+\addcontentsline{toc}{chapter}{Table des matières}
+\cleardoublepage
+\listoffigures
+\addcontentsline{toc}{chapter}{Table des figures}
+%\cleardoublepage
+%\listoftables
+%\addcontentsline{toc}{chapter}{Liste des tableaux}
+\cleardoublepage
+\pagenumbering{arabic}
+\fancyfoot[L]{\thetitletext}
+\fancyfoot[C]{}
+\fancyfoot[R]{\thepage{} / \pageref{LastPage}}
+%\cleardoublepage
+%\printbibliography
+%\addcontentsline{toc}{chapter}{Bibliographie}
+}
+   
+\hbadness=10000
+\hfuzz=50pt
+
+
+
+\newcommand{\source}[1]{\caption*{Source: {#1}} }
