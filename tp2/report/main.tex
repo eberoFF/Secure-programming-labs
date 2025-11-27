@@ -70,10 +70,55 @@ Dans ce chapitre, nous allons dresser la liste des différentes failles de sécu
 \section{Failles communes}
 \subsection[TOCTOU]{TOCTOU\footnote{Time of Check Time Of Use}}
 
-Le porgramme prend pendent un court laps de temps les privilèges root pour regarder si le fichier d'entré peut être lu, si celui de sortie peut quant à lui être écrit puis il copie les fichiers toujours en mode root. Il existe pendant un court laps de temps (trois secondes) une possibilité à l'utilisateur de changer  
+Le programme prend pendant un court laps de temps les privilèges root pour regarder si le fichier d'entrée peut être lu et si celui de sortie peut quant à lui être écrit, puis il copie les fichiers toujours en mode root. Il existe pendant un court laps de temps (trois secondes) une possibilité à l'utilisateur de changer l'origine du fichier et de ce fait il peut copier des fichiers qui sont normalement accessibles uniquement à l'utilisateur root (voir figure \ref{3.1}). Nous avons pu exploiter cette faille en copiant les hashs des mots de passe présents dans le fichier \texttt{/etc/shadow} qui normalement est accessible que par le root.
 
+Pour corriger cela, nous ajoutons une condition dans \texttt{function.c/copy\_secure\_file()} et \texttt{functions.c/hash\_secure\_file()} qui regarde si le programme est bien en mode root dès le départ (l'utilisateur l'a lancé en faisant \texttt{sudo ...}). Si cette condition est vraie, alors il passe en mode root. Sinon, il ne passe pas en root et de ce fait n'autorise pas l'accès aux fichiers root (voir figure \ref{3.2}).
+\begin{figure}
+    \centering
+    \begin{minted}{C}
+int secure_copy_file(const char * in, const char * out) {
+    int error = 0;
+    error     = access(in, R_OK); //privilèges root
+    if (!error) {
+        error = access(out, W_OK); //privilèges root
+        if (!error) {
+            error = wait_confirmation(in, out);
+            copy_file(in, out); //privilèges root
+        } else {
+            fprintf(stderr, "File %s cannot be written.\n", out);
+        }
+    } else {
+        fprintf(stderr, "File %s cannot be read.\n", in);
+    }
+
+    return error;
+}
+    \end{minted}
+    \caption{Fonction \texttt{secure\_copy\_file} avec les privilèges root}
+    \label{3.1}
+\end{figure}
+
+\begin{figure}
+    \centering
+    \begin{minted}{C}
+int secure_copy_file(const char * in, const char * out) {
+    /* CORRECTION TOCTOU */
+    /* On passe en UID utilisateur réel pour toutes les actions fichiers */
+    if (seteuid(getuid()) != 0) {
+        perror("seteuid failed");
+        return -1;
+    }
+...
+    return error;
+}
+    \end{minted}
+    \caption{Fonction \texttt{secure\_copy\_file} avec les avec le correctif}
+    \label{3.2}
+\end{figure}
 
 \subsection{Buffer overflow dans la heap}
+
+
 
 
 \section{\texttt{Projet\_v0}}
