@@ -1,0 +1,13 @@
+Explication du Patch (Pour le rapport)
+
+Voici une proposition de texte technique et clair pour la section "Patch Description" de ton rapport. Tu peux l'adapter.
+
+    Description des Correctifs (Patch Analysis)
+
+    1. Correction de la Race Condition (TOCTOU) : La vulnérabilité principale résidait dans la différence entre l'ID utilisateur vérifié par access() (Real UID) et l'ID utilisateur utilisé par fopen() (Effective UID, ici root via SUID). Correctif : Nous avons appliqué le Principe de Moindre Privilège. Juste avant les opérations critiques sur les fichiers, nous appelons seteuid(getuid()). Cela force le processus à utiliser l'ID de l'utilisateur réel pour l'ouverture du fichier. Ainsi, même si un attaquant substitue le fichier (lien symbolique), le noyau refusera l'ouverture du fichier cible (ex: /etc/shadow) car l'utilisateur n'a pas les droits, rendant l'attaque inopérante.
+
+    2. Correction du Heap Buffer Overflow : Dans la fonction parse_options, l'allocation mémoire pour les noms de fichiers était incorrecte : malloc(strlen(optarg)). Cela ne comptait pas le caractère de fin de chaîne nul (\0). Correctif : L'allocation a été corrigée en malloc(strlen(optarg) + 1). De plus, une vérification a été ajoutée pour s'assurer que malloc ne renvoie pas NULL avant d'utiliser le pointeur.
+
+    3. Correction du Déni de Service (DoS) Mémoire : Le programme de hachage (v1) tentait de charger l'intégralité du fichier en mémoire vive avant traitement. Correctif : La logique a été réécrite pour lire le fichier par blocs ("chunks") de 4096 octets (4 Ko). Le contexte SHA-256 est mis à jour progressivement (SHA256_Update). Cela permet de traiter des fichiers de plusieurs Go avec une empreinte mémoire minime.
+
+    4. Compatibilité OpenSSL : Des directives de préprocesseur (#pragma) ont été ajoutées pour gérer la dépréciation des fonctions bas niveau de SHA256 dans OpenSSL 3.0 sur le serveur, assurant une compilation propre (-Werror).

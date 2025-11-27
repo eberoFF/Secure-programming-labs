@@ -1,0 +1,195 @@
+diff --git a/tp2/project_v0/sources/functions/functions.c b/tp2/project_v0/sources/functions/functions.c
+index bc2a083..2000ff3 100644
+--- a/tp2/project_v0/sources/functions/functions.c
++++ b/tp2/project_v0/sources/functions/functions.c
+@@ -1,11 +1,10 @@
+-#define _XOPEN_SOURCE 1
+ #define _GNU_SOURCE
+ #include <stdint.h>
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
+ #include <unistd.h>
+-#include <sys/types.h> // Indispensable pour les types UID
++#include <sys/types.h>
+ 
+ #include "functions.h"
+ #include "hidden_functions/hidden_functions.h"
+@@ -18,48 +17,42 @@ int parse_options(int            argc,
+         const int option = getopt(argc, argv, "i:o:");
+         switch (option) {
+             case -1:
+-                /* No more options */
+                 i = INT32_MAX - 1;
+                 break;
+             case (int) 'i':
+-                /* Input file */
++                /* FIX: Heap Overflow (+1) & Robustness */
+                 *in = (char *) malloc(sizeof(char) * (strlen(optarg) + 1));
+-                if (*in == NULL) return EXIT_FAILURE; // Check malloc
++                if (*in == NULL) return EXIT_FAILURE;
+                 (void) strcpy(*in, optarg);
+                 i++;
+                 break;
+             case (int) 'o':
+-                /* Output file */
++                /* FIX: Heap Overflow (+1) & Robustness */
+                 *out = (char *) malloc(sizeof(char) * (strlen(optarg) + 1));
+-                if (*out == NULL) return EXIT_FAILURE; // Check malloc
++                if (*out == NULL) return EXIT_FAILURE;
+                 (void) strcpy(*out, optarg);
+                 i++;
+                 break;
+             case (int) '?':
+-                /* Ambiguous or unknown */
+                 (void) fprintf(stderr, "Unknown or ambiguous value.\n");
+                 return EXIT_FAILURE;
+-
+             default:
+-                /* Unexpected error */
+                 (void) fprintf(stderr, "An unexpected error occured.\n");
+                 return EXIT_FAILURE;
+         }
+     }
+-
+     return EXIT_SUCCESS;
+ }
+ 
+ int secure_copy_file(const char * in, const char * out) {
+-    /* CORRECTION TOCTOU */
+-    /* On passe en UID utilisateur réel pour toutes les actions fichiers */
++    /* FIX: TOCTOU - Drop Privileges */
+     if (seteuid(getuid()) != 0) {
+         perror("seteuid failed");
+         return -1;
+     }
+-    
++
+     int error = 0;
+-    error     = access(in, R_OK);
++    error = access(in, R_OK);
+     if (!error) {
+         error = access(out, W_OK);
+         if (!error) {
+@@ -71,6 +64,5 @@ int secure_copy_file(const char * in, const char * out) {
+     } else {
+         fprintf(stderr, "File %s cannot be read.\n", in);
+     }
+-
+     return error;
+ }
+\ No newline at end of file
+diff --git a/tp2/project_v1/sources/functions/functions.c b/tp2/project_v1/sources/functions/functions.c
+index eba98e4..f6e5a18 100644
+--- a/tp2/project_v1/sources/functions/functions.c
++++ b/tp2/project_v1/sources/functions/functions.c
+@@ -1,4 +1,3 @@
+-#define _XOPEN_SOURCE 1
+ #define _GNU_SOURCE
+ #include <stdint.h>
+ #include <stdio.h>
+@@ -50,8 +49,7 @@ int parse_options(int            argc,
+ }
+ 
+ int secure_hash_file(const char * in, const char * out) {
+-    /* CORRECTION TOCTOU */
+-    /* On passe en UID utilisateur réel pour bloquer l'accès aux fichiers root */
++    /* FIX: TOCTOU - Drop Privileges */
+     if (seteuid(getuid()) != 0) {
+         perror("seteuid failed");
+         return -1;
+@@ -60,10 +58,7 @@ int secure_hash_file(const char * in, const char * out) {
+     int error = access(out, F_OK);
+     if (error) {
+         FILE * fdtmp = fopen(out, "w");
+-        if (fdtmp == NULL) {
+-            perror("fopen");
+-            return -1;
+-        }
++        if (fdtmp == NULL) { perror("fopen"); return -1; }
+         fclose(fdtmp);
+     }
+ 
+@@ -80,6 +75,5 @@ int secure_hash_file(const char * in, const char * out) {
+     } else {
+         fprintf(stderr, "File %s cannot be read.\n", in);
+     }
+-
+     return error;
+ }
+\ No newline at end of file
+diff --git a/tp2/project_v1/sources/functions/hidden_functions/hidden_functions.c b/tp2/project_v1/sources/functions/hidden_functions/hidden_functions.c
+index c289189..6de1d13 100644
+--- a/tp2/project_v1/sources/functions/hidden_functions/hidden_functions.c
++++ b/tp2/project_v1/sources/functions/hidden_functions/hidden_functions.c
+@@ -1,62 +1,45 @@
++#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
++
+ #include <assert.h>
+ #include <openssl/sha.h>
+ #include <stdio.h>
+ #include <stdlib.h>
+-
+-#include "hidden_functions/hidden_functions.h"
++#include "hidden_functions.h"
+ 
+ int write_file(unsigned char hash[SHA256_DIGEST_LENGTH], const char * out) {
+     FILE * fdout = fopen(out, "w");
+     if (fdout == NULL) {
+-        perror("fopen output file");
++        perror("fopen output");
+         return -1;
+     }
+-
+     for (int i = 0; i < SHA256_DIGEST_LENGTH; i++) {
+         fprintf(fdout, "%02x", hash[i]);
+     }
+     fprintf(fdout, "\n");
+-
+     fclose(fdout);
+-
+     return EXIT_SUCCESS;
+ }
+ 
+ int compute_confirmation(const char * in, unsigned char hash[SHA256_DIGEST_LENGTH]) {
+     FILE * fdin = fopen(in, "r");
+     if (fdin == NULL) {
+-        perror("fopen input file"); // Permet de voir l'erreur si TOCTOU bloqué
++        perror("fopen input");
+         return -1;
+     }
+ 
+-    const int error = fseek(fdin, 0L, SEEK_END);
+-    if (error) {
+-        perror("fseek");
+-        return -1;
+-    }
+-
+-/* CORRECTION DOS MEMOIRE : Lecture par blocs (Chunking) */
+-    
+-    // 1. Initialiser le contexte SHA256
++    /* FIX: DoS Memory - Chunk reading */
+     SHA256_CTX sha256;
+     SHA256_Init(&sha256);
+ 
+-    // 2. Préparer un tampon de taille fixe (4 Ko)
+     const size_t buffer_size = 4096;
+     unsigned char buffer[4096];
+     size_t bytes_read = 0;
+ 
+-    // 3. Lire le fichier petit bout par petit bout
+     while ((bytes_read = fread(buffer, 1, buffer_size, fdin)) > 0) {
+-        // Mettre à jour le hash avec ce qu'on vient de lire
+         SHA256_Update(&sha256, buffer, bytes_read);
+     }
+ 
+-    // 4. Finaliser le hash
+     SHA256_Final(hash, &sha256);
+-
+     fclose(fdin);
+-    
+-    // Plus aucun malloc dangereux ici !
+     return 0;
+-}
++}
+\ No newline at end of file

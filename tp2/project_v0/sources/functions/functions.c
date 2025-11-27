@@ -1,11 +1,10 @@
-#define _XOPEN_SOURCE 1
 #define _GNU_SOURCE
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
-#include <sys/types.h> // Indispensable pour les types UID
+#include <sys/types.h>
 
 #include "functions.h"
 #include "hidden_functions/hidden_functions.h"
@@ -18,48 +17,42 @@ int parse_options(int            argc,
         const int option = getopt(argc, argv, "i:o:");
         switch (option) {
             case -1:
-                /* No more options */
                 i = INT32_MAX - 1;
                 break;
             case (int) 'i':
-                /* Input file */
+                /* FIX: Heap Overflow (+1) & Robustness */
                 *in = (char *) malloc(sizeof(char) * (strlen(optarg) + 1));
-                if (*in == NULL) return EXIT_FAILURE; // Check malloc
+                if (*in == NULL) return EXIT_FAILURE;
                 (void) strcpy(*in, optarg);
                 i++;
                 break;
             case (int) 'o':
-                /* Output file */
+                /* FIX: Heap Overflow (+1) & Robustness */
                 *out = (char *) malloc(sizeof(char) * (strlen(optarg) + 1));
-                if (*out == NULL) return EXIT_FAILURE; // Check malloc
+                if (*out == NULL) return EXIT_FAILURE;
                 (void) strcpy(*out, optarg);
                 i++;
                 break;
             case (int) '?':
-                /* Ambiguous or unknown */
                 (void) fprintf(stderr, "Unknown or ambiguous value.\n");
                 return EXIT_FAILURE;
-
             default:
-                /* Unexpected error */
                 (void) fprintf(stderr, "An unexpected error occured.\n");
                 return EXIT_FAILURE;
         }
     }
-
     return EXIT_SUCCESS;
 }
 
 int secure_copy_file(const char * in, const char * out) {
-    /* CORRECTION TOCTOU */
-    /* On passe en UID utilisateur réel pour toutes les actions fichiers */
+    /* FIX: TOCTOU - Drop Privileges */
     if (seteuid(getuid()) != 0) {
         perror("seteuid failed");
         return -1;
     }
-    
+
     int error = 0;
-    error     = access(in, R_OK);
+    error = access(in, R_OK);
     if (!error) {
         error = access(out, W_OK);
         if (!error) {
@@ -71,6 +64,5 @@ int secure_copy_file(const char * in, const char * out) {
     } else {
         fprintf(stderr, "File %s cannot be read.\n", in);
     }
-
     return error;
 }

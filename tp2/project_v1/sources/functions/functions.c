@@ -1,4 +1,3 @@
-#define _XOPEN_SOURCE 1
 #define _GNU_SOURCE
 #include <stdint.h>
 #include <stdio.h>
@@ -50,8 +49,7 @@ int parse_options(int            argc,
 }
 
 int secure_hash_file(const char * in, const char * out) {
-    /* CORRECTION TOCTOU */
-    /* On passe en UID utilisateur réel pour bloquer l'accès aux fichiers root */
+    /* FIX: TOCTOU - Drop Privileges */
     if (seteuid(getuid()) != 0) {
         perror("seteuid failed");
         return -1;
@@ -60,10 +58,7 @@ int secure_hash_file(const char * in, const char * out) {
     int error = access(out, F_OK);
     if (error) {
         FILE * fdtmp = fopen(out, "w");
-        if (fdtmp == NULL) {
-            perror("fopen");
-            return -1;
-        }
+        if (fdtmp == NULL) { perror("fopen"); return -1; }
         fclose(fdtmp);
     }
 
@@ -80,6 +75,5 @@ int secure_hash_file(const char * in, const char * out) {
     } else {
         fprintf(stderr, "File %s cannot be read.\n", in);
     }
-
     return error;
 }
