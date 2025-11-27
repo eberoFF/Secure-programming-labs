@@ -1,0 +1,66 @@
+\documentclass[a4paper,12pt]{report}
+\usepackage[colorlinks=true, allcolors=black]{hyperref}
+\usepackage[utf8]{inputenc}
+\usepackage{fac_report}
+\usepackage{pgfgantt}
+\usetikzlibrary{decorations.pathreplacing}
+
+\setminted{
+    breaklines=true,
+    breakanywhere=true
+    breaksymbol={},
+    breaksymbolleft={},
+    linenos=true
+}
+
+%\addbibresource{sources.bib}
+
+\title{Secure Programming}
+\date{27 novembre 2025}
+\author{RYLEWSKI Lyam \\ TREVOUX Eloan}
+\subtitle{Raport TP2}
+
+\begin{document}
+
+\marktitle
+
+\AutoToc
+
+\pagenumbering{arabic}
+
+\chapter*{Introduction}
+\addcontentsline{toc}{chapter}{Introduction}
+
+Lors des deux précédentes séances de TP, nous avons analysé un programme à partir du binaire puis, par la suite, à partir de son code source. Cette première étape nous a permis de comprendre son fonctionnement interne et d’identifier les failles de sécurité les plus évidentes. Dans ce TP, nous sommes placés dans un cas plus réaliste, avec un collègue qui nous envoie du code afin que nous puissions l’auditer puis lui rendre un rapport détaillé. L’objectif est de simuler une situation proche de ce que l’on peut rencontrer dans un contexte professionnel, où le code n’est pas écrit par nous mais transmis pour être vérifié et corrigé.  
+
+Pour mener à bien cette tâche, nous avons accès à un serveur dédié qui nous permet de tester le programme sans mettre en danger notre environnement de travail. Cela nous offre la possibilité de reproduire des scénarios d’attaque, de vérifier les comportements du programme et d’expérimenter les corrections en toute sécurité. Ce cadre nous aide à mieux comprendre non seulement les failles, mais aussi les bonnes pratiques à mettre en place pour renforcer la robustesse du code. 
+
+\chapter{Protocole d'analyse}
+
+Avant toute chose, nous devons comprendre le fonctionnement normal du programme ainsi que son utilité. Une fois que nous avons compris son fonctionnement, nous pouvons analyser le code en suivant son déroulement logique. Dès que nous rencontrons un appel de fonction, nous nous y référons immédiatement afin de comprendre le code dans son entièreté. Dans cette situation, nous n'avons pas besoin de logiciel de désassemblage ou de décompilation comme Ghidra car nous avons accès au code source en clair. Nous devons être particulièrement vigilants lors des opérations d'accès mémoire. Les erreurs de programmation y sont fréquentes et ces sections sont très sensibles, nécessitant une vigilance accrue. Nous devons aussi penser à vérifier les permissions du programme. Par exemple, un programme qui ouvre simplement une porte n'a pas besoin d'avoir un accès root. C'est un principe de base de la cybersécurité : appliquer le principe du moindre privilège, en s'assurant que le programme dispose uniquement des droits strictement nécessaires à son exécution.
+
+\chapter{Fonctionnement des programmes}
+
+Nous sommes en présence de deux programmes, \texttt{project\_v0} et \texttt{project\_v1}. Les deux programmes sont mutuellement indépendants. 
+\begin{itemize}
+    \item \texttt{Project\_v0}, copie de manière sécurisée un fichier dans un autre;
+    \item \texttt{project\_v1}, calcule son code de hachage.
+\end{itemize}
+
+\section{\texttt{project\_v0}}
+Comme tous les programmes en \texttt{C}, le programme \texttt{project\_v0} commence dans la fonction \texttt{main}
+
+
+\chapter{Failles de sécurités}
+
+\section{Modification du design}
+
+\section{Corrections des vulnérabilitées}
+
+
+
+\chapter*{Conclusion}
+\addcontentsline{toc}{chapter}{Conclusion}
+
+
+\end{document}

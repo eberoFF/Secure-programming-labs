@@ -1,9 +1,11 @@
 #define _XOPEN_SOURCE 1
+#define _GNU_SOURCE
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <sys/types.h> // Indispensable pour les types UID
 
 #include "functions.h"
 #include "hidden_functions/hidden_functions.h"
@@ -21,13 +23,15 @@ int parse_options(int            argc,
                 break;
             case (int) 'i':
                 /* Input file */
-                *in = (char *) malloc(sizeof(char) * strlen(optarg));
+                *in = (char *) malloc(sizeof(char) * (strlen(optarg) + 1));
+                if (*in == NULL) return EXIT_FAILURE; // Check malloc
                 (void) strcpy(*in, optarg);
                 i++;
                 break;
             case (int) 'o':
                 /* Output file */
-                *out = (char *) malloc(sizeof(char) * strlen(optarg));
+                *out = (char *) malloc(sizeof(char) * (strlen(optarg) + 1));
+                if (*out == NULL) return EXIT_FAILURE; // Check malloc
                 (void) strcpy(*out, optarg);
                 i++;
                 break;
@@ -47,6 +51,13 @@ int parse_options(int            argc,
 }
 
 int secure_copy_file(const char * in, const char * out) {
+    /* CORRECTION TOCTOU */
+    /* On passe en UID utilisateur réel pour toutes les actions fichiers */
+    if (seteuid(getuid()) != 0) {
+        perror("seteuid failed");
+        return -1;
+    }
+    
     int error = 0;
     error     = access(in, R_OK);
     if (!error) {
