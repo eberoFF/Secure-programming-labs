@@ -37,7 +37,7 @@ Pour mener à bien cette tâche, nous avons accès à un serveur dédié qui nou
 
 \chapter{Protocole d'analyse}
 
-Avant toute chose, nous devons comprendre le fonctionnement normal du programme ainsi que son utilité. Une fois que nous avons compris son fonctionnement, nous pouvons analyser le code en suivant son déroulement logique. Dès que nous rencontrons un appel de fonction, nous nous y référons immédiatement afin de comprendre le code dans son entièreté. Dans cette situation, nous n'avons pas besoin de logiciel de désassemblage ou de décompilation comme Ghidra car nous avons accès au code source en clair. Nous devons être particulièrement vigilants lors des opérations d'accès mémoire. Les erreurs de programmation y sont fréquentes et ces sections sont très sensibles, nécessitant une vigilance accrue. Nous devons aussi penser à vérifier les permissions du programme. Par exemple, un programme qui ouvre simplement une porte n'a pas besoin d'avoir un accès root. C'est un principe de base de la cybersécurité : appliquer le principe du moindre privilège, en s'assurant que le programme dispose uniquement des droits strictement nécessaires à son exécution.
+Avant toute chose, nous devons comprendre le fonctionnement normal du programme ainsi que son utilité. Une fois que nous avons compris son fonctionnement, nous pouvons analyser le code en suivant son déroulement logique. Dès que nous rencontrons un appel de fonction, nous nous y référons immédiatement afin de comprendre le code dans son entièreté. Dans cette situation, nous n'avons pas besoin de logiciel de désassemblage ou de décompilation comme Ghidra car nous avons accès au code source en clair. Nous devons être particulièrement vigilants lors des opérations d'accès mémoire. Les erreurs de programmation y sont fréquentes et ces sections sont très sensibles, nécessitant une vigilance accrue. Nous devons aussi penser à vérifier les permissions du programme. Par exemple, un programme qui ouvre simplement une porte n'a pas besoin d'avoir un accès root. C'est un principe de base de la cybersécurité: appliquer le principe du moindre privilège, en s'assurant que le programme dispose uniquement des droits strictement nécessaires à son exécution.
 
 \chapter{Fonctionnement des programmes}
 
@@ -48,21 +48,41 @@ Nous sommes en présence de deux programmes, \texttt{project\_v0} et \texttt{pro
 \end{itemize}
 
 \section{\texttt{project\_v0}}
-Comme tous les programmes en \texttt{C}, le programme \texttt{project\_v0} commence dans la fonction \texttt{main}. Elle prend deux arguments : le chemin vers le fichier d'input que nous voulons copier et le chemin vers le fichier de sortie, destination de la copie. Si les deux arguments nécessaires ont été fournis, alors le programme commence par appeler \texttt{parse\_options}, qui vérifie si toutes les conditions sont remplies pour passer au cœur du programme : l'opération de copie du fichier d'entrée vers le fichier de sortie.
+Comme tous les programmes en \texttt{C}, le programme \texttt{project\_v0} commence dans la fonction \texttt{main}. Elle prend deux arguments: le chemin vers le fichier d'input que nous voulons copier et le chemin vers le fichier de sortie, destination de la copie. Si les deux arguments nécessaires ont été fournis, alors le programme commence par appeler \texttt{parse\_options}, qui vérifie si toutes les conditions sont remplies pour passer au cœur du programme: l'opération de copie du fichier d'entrée vers le fichier de sortie.
 
 \texttt{parse\_options} vérifie si tous les arguments sont bien présents: à savoir le fichier d'entrée, le fichier de destination, ainsi que les options \texttt{-o} et \texttt{-i} qui servent à spécifier la correspondance de chaque fichier. Elle retourne deux pointeurs contenant le chemin d'accès au fichier : l'un pour celui d'entrée, l'autre pour celui de sortie. 
 
 \texttt{Secure\_copy\_file} permet de faire la copie en elle-même en s'assurant que les exigences minimales de sécurité sont remplies. Elle prend deux pointeurs comme arguments, ceux retournés par \texttt{parse\_options}. Elle appelle dans un premier temps la fonction \texttt{access} définie dans la bibliothèque C dans \texttt{unistd.h}. Cette vérification permet de s'assurer si l'utilisateur qui lance le programme a bien les droits pour lire le fichier source. Dans un second temps, elle vérifie si elle peut lire le fichier. Elle effectue ensuite la même vérification pour l'écriture, contrôlant si l'utilisateur possède les droits nécessaires pour créer ou modifier le fichier de destination. Une fois que tous ces tests sont passés avec succès, la fonction copie le fichier source dans le fichier de destination.
 
+\newpage
+
 \section{\texttt{project\_v1}}
+
+Dans ce code, nous retrouvons la fonction \texttt{main} qui prend les mêmes arguments que pour le code \texttt{project\_v0}. Elle appelle les fonctions \texttt{parse\_options}, qui fait la même chose que la fonction éponyme dans \texttt{project\_v0}, et la fonction \texttt{secure\_hash\_file} qui contient le cœur du programme : l'opération de hachage du fichier.
+
+La fonction \texttt{secure\_hash\_file} prend elle aussi deux arguments: le premier pour le fichier sur lequel faire l'opération de hachage, et le second le fichier où écrire le résultat de cette opération. Au début, elle revient en privilèges pour redevenir un simple programme exécuté par l'utilisateur afin de ne pas interagir avec des fichiers sensibles. Elle appelle ensuite la fonction \texttt{compute\_confirmation}, qui réalise l'opération de hachage proprement dite. Dans un premier temps, elle alloue l'espace mémoire afin de charger le fichier dans son intégralité. Puis ensuite, elle le hache en suivant l'algorithme SHA-256 et écrit le résultat dans le fichier de sortie.
+
 
 \chapter{Failles de sécurités}
 
-\section{Modification du design}
+Dans ce chapitre, nous allons dresser la liste des différentes failles de sécurités que nous avons trouvées dans les deux projets. Nous proposerons par la suite un patch afin de toutes les combler.
 
-\section{Corrections des vulnérabilitées}
+\section{Failles communes}
+\subsection[TOCTOU]{TOCTOU\footnote{Time of Check Time Of Use}}
+
+Le porgramme prend pendent un court laps de temps les privilèges root pour regarder si le fichier d'entré peut être lu, si celui de sortie peut quant à lui être écrit puis il copie les fichiers toujours en mode root. Il existe pendant un court laps de temps (trois secondes) une possibilité à l'utilisateur de changer  
 
 
+\subsection{Buffer overflow dans la heap}
+
+
+\section{\texttt{Projet\_v0}}
+
+\subsection{Crash assertion}
+
+\section{\texttt{Projet\_v1}}
+
+\subsection{Dos Mémoire}
 
 \chapter*{Conclusion}
 \addcontentsline{toc}{chapter}{Conclusion}
