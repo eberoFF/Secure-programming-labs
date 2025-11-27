@@ -48,8 +48,13 @@ Nous sommes en présence de deux programmes, \texttt{project\_v0} et \texttt{pro
 \end{itemize}
 
 \section{\texttt{project\_v0}}
-Comme tous les programmes en \texttt{C}, le programme \texttt{project\_v0} commence dans la fonction \texttt{main}
+Comme tous les programmes en \texttt{C}, le programme \texttt{project\_v0} commence dans la fonction \texttt{main}. Elle prend deux arguments : le chemin vers le fichier d'input que nous voulons copier et le chemin vers le fichier de sortie, destination de la copie. Si les deux arguments nécessaires ont été fournis, alors le programme commence par appeler \texttt{parse\_options}, qui vérifie si toutes les conditions sont remplies pour passer au cœur du programme : l'opération de copie du fichier d'entrée vers le fichier de sortie.
 
+\texttt{parse\_options} vérifie si tous les arguments sont bien présents: à savoir le fichier d'entrée, le fichier de destination, ainsi que les options \texttt{-o} et \texttt{-i} qui servent à spécifier la correspondance de chaque fichier. Elle retourne deux pointeurs contenant le chemin d'accès au fichier : l'un pour celui d'entrée, l'autre pour celui de sortie. 
+
+\texttt{Secure\_copy\_file} permet de faire la copie en elle-même en s'assurant que les exigences minimales de sécurité sont remplies. Elle prend deux pointeurs comme arguments, ceux retournés par \texttt{parse\_options}. Elle appelle dans un premier temps la fonction \texttt{access} définie dans la bibliothèque C dans \texttt{unistd.h}. Cette vérification permet de s'assurer si l'utilisateur qui lance le programme a bien les droits pour lire le fichier source. Dans un second temps, elle vérifie si elle peut lire le fichier. Elle effectue ensuite la même vérification pour l'écriture, contrôlant si l'utilisateur possède les droits nécessaires pour créer ou modifier le fichier de destination. Une fois que tous ces tests sont passés avec succès, la fonction copie le fichier source dans le fichier de destination.
+
+\section{\texttt{project\_v1}}
 
 \chapter{Failles de sécurités}
 
