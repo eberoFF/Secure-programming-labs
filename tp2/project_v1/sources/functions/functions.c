@@ -1,4 +1,5 @@
 #define _XOPEN_SOURCE 1
+#define _GNU_SOURCE
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -21,13 +22,15 @@ int parse_options(int            argc,
                 break;
             case (int) 'i':
                 /* Input file */
-                *in = (char *) malloc(sizeof(char) * strlen(optarg));
+                *in = (char *) malloc(sizeof(char) * (strlen(optarg) + 1));
+                if (*in == NULL) return EXIT_FAILURE;
                 (void) strcpy(*in, optarg);
                 i++;
                 break;
             case (int) 'o':
                 /* Output file */
-                *out = (char *) malloc(sizeof(char) * strlen(optarg));
+                *out = (char *) malloc(sizeof(char) * (strlen(optarg) + 1));
+                if (*out == NULL) return EXIT_FAILURE;
                 (void) strcpy(*out, optarg);
                 i++;
                 break;
@@ -47,6 +50,13 @@ int parse_options(int            argc,
 }
 
 int secure_hash_file(const char * in, const char * out) {
+    /* CORRECTION TOCTOU */
+    /* On passe en UID utilisateur réel pour bloquer l'accès aux fichiers root */
+    if (seteuid(getuid()) != 0) {
+        perror("seteuid failed");
+        return -1;
+    }
+
     int error = access(out, F_OK);
     if (error) {
         FILE * fdtmp = fopen(out, "w");
